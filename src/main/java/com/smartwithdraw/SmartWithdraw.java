@@ -21,6 +21,7 @@ import com.smartwithdraw.storage.PendingNoteStorage;
 import com.smartwithdraw.update.UpdateManager;
 import com.smartwithdraw.util.CooldownManager;
 import com.smartwithdraw.util.DailyLimitManager;
+import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -132,6 +133,14 @@ public final class SmartWithdraw extends JavaPlugin {
         HealthManager.init();
         // Feature 1: update checker (first check ~5s after start, then every N hours)
         UpdateManager.init();
+
+        // Anonymous usage stats (how many servers run SmartWithdraw).
+        // Server owners can opt out in plugins/bStats/config.yml.
+        try {
+            new Metrics(this, 34494);
+        } catch (Exception e) {
+            getLogger().fine("bStats could not start: " + e.getMessage());
+        }
 
         getLogger().info("SmartWithdraw enabled successfully.");
     }
