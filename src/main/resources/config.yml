@@ -130,6 +130,9 @@ notes:
   auto-split-notes: false
   allow-splitting: true
   glow-effect: false
+  # Only the word shown in the item name and lore (e.g. "Satchel", "Note").
+  # It does NOT change the item itself. Notes are always player heads,
+  # because that is what carries their texture and data.
   type-label: "Satchel"
 
 # ── NUMBER FORMAT ────────────────────────────────────────────────────
@@ -231,4 +234,5 @@ messages:
   daily-limit-reached: "&c&l✖ &cDaily withdrawal limit of &f%limit% &creached for &f%currency%&c. Resets in &f%reset%&c."
   world-not-allowed: "&c&l✖ &cYou cannot use &f%currency% &cnotes in this world."
   note-expired: "&4&l💀 &cYour &f%amount% %currency% %type% &chas expired and was destroyed."
+  cannot-place-note: "&c&l✖ &cThis note cannot be placed down. Use &f/deposit &cto cash it in."
   daily-limit-info: "&7Daily withdrawn: &f%used%&7/&f%limit% &7(&f%currency%&7) — resets in &e%reset%"
