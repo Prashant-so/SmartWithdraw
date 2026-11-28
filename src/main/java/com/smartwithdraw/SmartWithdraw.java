@@ -10,6 +10,7 @@ import com.smartwithdraw.economy.EconomyManager;
 import com.smartwithdraw.health.HealthManager;
 import com.smartwithdraw.listener.BankMenuListener;
 import com.smartwithdraw.listener.NoteExpiryListener;
+import com.smartwithdraw.listener.NotePlaceListener;
 import com.smartwithdraw.listener.NoteRedeemListener;
 import com.smartwithdraw.listener.NoteSplitListener;
 import com.smartwithdraw.listener.PlatformListener;
@@ -89,6 +90,8 @@ public final class SmartWithdraw extends JavaPlugin {
                 .registerEvents(new NoteExpiryListener(), this);
         getServer().getPluginManager()
                 .registerEvents(new PlatformListener(), this);
+        getServer().getPluginManager()
+                .registerEvents(new NotePlaceListener(), this);
 
         getServer().getPluginManager().registerEvents(new Listener() {
 
