@@ -9,6 +9,8 @@ import com.smartwithdraw.currency.NoteFactory;
 import com.smartwithdraw.currency.TaxConfig;
 import com.smartwithdraw.gui.BankMenu;
 import com.smartwithdraw.gui.BankMenuHolder;
+import com.smartwithdraw.gui.GuiItems;
+import com.smartwithdraw.gui.InspectMenuHolder;
 import com.smartwithdraw.logging.TransactionLogger;
 import com.smartwithdraw.security.NoteInfo;
 import com.smartwithdraw.security.NoteValidator;
@@ -22,6 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -37,19 +40,20 @@ public class BankMenuListener implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent event) {
 
+        // The note inspector holds a copy of a note: nothing may be taken out.
+        if (event.getInventory().getHolder() instanceof InspectMenuHolder) {
+            event.setCancelled(true);
+            if (BankMenu.CLOSE_ACTION.equals(readAction(event.getCurrentItem()))) {
+                event.getWhoClicked().closeInventory();
+            }
+            return;
+        }
+
         if (!(event.getInventory().getHolder() instanceof BankMenuHolder holder)) return;
 
         event.setCancelled(true);
 
-        ItemStack clicked = event.getCurrentItem();
-        if (clicked == null || !clicked.hasItemMeta()) return;
-
-        ItemMeta meta = clicked.getItemMeta();
-        if (meta == null) return;
-
-        String action = meta.getPersistentDataContainer().get(
-                new NamespacedKey(SmartWithdraw.getInstance(), BankMenu.ACTION_KEY),
-                PersistentDataType.STRING);
+        String action = readAction(event.getCurrentItem());
 
         if (action == null) return;
 
@@ -61,12 +65,18 @@ public class BankMenuListener implements Listener {
 
             case BankMenu.BACK_ACTION -> BankMenu.openSelection(player);
 
-            case BankMenu.DEPOSIT_ALL_ACTION -> depositAll(player);
+            case BankMenu.DEPOSIT_ALL_ACTION -> {
+                depositAll(player);
+                refresh(player, holder);
+            }
 
-            case BankMenu.DEPOSIT_HAND_ACTION -> depositHand(player,
-                    holder.getCurrency() != null
-                            ? holder.getCurrency()
-                            : CurrencyManager.getDefault());
+            case BankMenu.DEPOSIT_HAND_ACTION -> {
+                depositHand(player,
+                        holder.getCurrency() != null
+                                ? holder.getCurrency()
+                                : CurrencyManager.getDefault());
+                refresh(player, holder);
+            }
 
             default -> {
 
@@ -74,8 +84,8 @@ public class BankMenuListener implements Listener {
                     String id = action.substring(
                             BankMenu.SWITCH_CURRENCY_ACTION_PREFIX.length());
                     CurrencyManager.get(id).ifPresentOrElse(
-                            c -> BankMenu.openDetail(player, c),
-                            () -> BankMenu.openSelection(player));
+                            c -> BankMenu.switchCurrency(player, holder, c),
+                            () -> BankMenu.refresh(player, holder));
                     return;
                 }
 
@@ -86,8 +96,35 @@ public class BankMenuListener implements Listener {
                     int value = Integer.parseInt(
                             action.substring(BankMenu.WITHDRAW_ACTION_PREFIX.length()));
                     withdrawOne(player, currency, value);
+                    refresh(player, holder);
                 }
             }
+        }
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent event) {
+        Object holder = event.getInventory().getHolder();
+        if (holder instanceof BankMenuHolder || holder instanceof InspectMenuHolder) {
+            event.setCancelled(true);
+        }
+    }
+
+    private String readAction(ItemStack item) {
+
+        if (item == null || !item.hasItemMeta()) return null;
+
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+
+        return meta.getPersistentDataContainer().get(
+                GuiItems.actionKey(), PersistentDataType.STRING);
+    }
+
+    /** Re-draws the open bank menu so balances are never stale. */
+    private void refresh(Player player, BankMenuHolder holder) {
+        if (player.getOpenInventory().getTopInventory() == holder.getInventory()) {
+            BankMenu.refresh(player, holder);
         }
     }
 
