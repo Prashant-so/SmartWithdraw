@@ -5,303 +5,368 @@ import com.smartwithdraw.balance.BalanceProvider;
 import com.smartwithdraw.balance.BalanceProviderRegistry;
 import com.smartwithdraw.currency.Currency;
 import com.smartwithdraw.currency.CurrencyManager;
+import com.smartwithdraw.currency.TaxConfig;
+import com.smartwithdraw.util.DailyLimitManager;
+import com.smartwithdraw.util.InventoryUtils;
+import com.smartwithdraw.util.Lang;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.profile.PlayerProfile;
-import org.bukkit.profile.PlayerTextures;
 
-import java.net.MalformedURLException;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
-import java.util.UUID;
 
+/**
+ * The bank terminal: one framed page with currency tabs on top, a balance
+ * card, one tidy row of amount buttons and the deposit actions underneath.
+ * Switching currency re-draws the same inventory (no re-opening).
+ */
 public final class BankMenu {
 
-    public static final String ACTION_KEY                  = "bank_action";
-    public static final String DEPOSIT_ALL_ACTION          = "DEPOSIT_ALL";
-    public static final String DEPOSIT_HAND_ACTION         = "DEPOSIT_HAND";
-    public static final String WITHDRAW_ACTION_PREFIX      = "WITHDRAW_";
+    public static final String ACTION_KEY                    = "bank_action";
+    public static final String DEPOSIT_ALL_ACTION            = "DEPOSIT_ALL";
+    public static final String DEPOSIT_HAND_ACTION           = "DEPOSIT_HAND";
+    public static final String WITHDRAW_ACTION_PREFIX        = "WITHDRAW_";
     public static final String SWITCH_CURRENCY_ACTION_PREFIX = "SWITCH_CURRENCY_";
-    public static final String BACK_ACTION                 = "BACK";
-    public static final String CLOSE_ACTION                = "CLOSE";
+    public static final String BACK_ACTION                   = "BACK";
+    public static final String CLOSE_ACTION                  = "CLOSE";
 
-    // Slots for denomination buttons on the detail page (row 3 and 4, centred)
-    private static final int[] DENOM_SLOTS = {19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32};
+    private static final int SIZE              = 54;
+    private static final int BALANCE_SLOT      = 4;
+    private static final int TAB_CENTRE        = 13;
+    private static final int AMOUNT_ROW1_CENTRE = 31;
+    private static final int AMOUNT_ROW2_CENTRE = 40;
+    private static final int MAX_TABS          = 7;
+    private static final int MAX_AMOUNTS       = 14;
+
+    private static final int DEPOSIT_ALL_SLOT  = 46;
+    private static final int DEPOSIT_HAND_SLOT = 48;
+    private static final int TIPS_SLOT         = 50;
+    private static final int CLOSE_SLOT        = 52;
+
+    private static final String ARROW = "\u25B8";
+    private static final String CROSS = "\u2716";
+    private static final String TICK  = "\u2714";
 
     private BankMenu() {
     }
 
-    // ── Entry point ───────────────────────────────────────────────────
+    // ── Entry points ──────────────────────────────────────────────────
 
     public static void open(Player player) {
 
-        if (CurrencyManager.getAllEnabled().size() == 1) {
-            openDetail(player, CurrencyManager.getDefault());
-        } else {
-            openSelection(player);
+        List<Currency> usable = usableCurrencies();
+
+        if (usable.isEmpty()) {
+            Lang.send(player, "currency-disabled");
+            return;
         }
+
+        Currency preferred = CurrencyManager.getDefault();
+        Currency start = usable.get(0);
+
+        if (preferred != null) {
+            for (Currency c : usable) {
+                if (c.id().equals(preferred.id())) {
+                    start = c;
+                    break;
+                }
+            }
+        }
+
+        openDetail(player, start);
     }
 
     public static void open(Player player, Currency currency) {
         openDetail(player, currency);
     }
 
-    // ── Page 1: Currency Selection ────────────────────────────────────
-
+    /** Kept for compatibility: tabs replaced the separate selection page. */
     public static void openSelection(Player player) {
-
-        BankMenuHolder holder = new BankMenuHolder();
-        holder.setOnCurrencySelectionPage(true);
-
-        Inventory inv = Bukkit.createInventory(holder, 54,
-                ChatColor.translateAlternateColorCodes('&', "&8&lSmartWithdraw &7» &6Select Currency"));
-
-        holder.setInventory(inv);
-
-        fillBorder(inv);
-
-        List<Currency> currencies = new ArrayList<>(CurrencyManager.getAllEnabled().values());
-
-        // Centre currencies in row 2 and 3 depending on count
-        int[] selectionSlots = centreSlots(currencies.size());
-
-        for (int i = 0; i < currencies.size() && i < selectionSlots.length; i++) {
-
-            Currency currency = currencies.get(i);
-
-            BalanceProvider provider = BalanceProviderRegistry.get(currency.backend());
-            long balance = (provider != null && provider.isAvailable())
-                    ? provider.getBalance(player) : 0;
-
-            ItemStack head = buildSkullItem(
-                    currency.skullTexture(),
-                    translate(currency.lore().titleColor()) + currency.name(),
-                    List.of(
-                            "§7Balance: §a" + currency.format(balance),
-                            "§7Backend: §f" + currency.backend().name(),
-                            "",
-                            "§eClick to open"
-                    ),
-                    SWITCH_CURRENCY_ACTION_PREFIX + currency.id()
-            );
-
-            inv.setItem(selectionSlots[i], head);
-        }
-
-        inv.setItem(49, buildItem(
-                Material.RED_STAINED_GLASS_PANE,
-                "§c§lClose",
-                List.of("§7Click to close the menu."),
-                CLOSE_ACTION
-        ));
-
-        player.openInventory(inv);
+        open(player);
     }
-
-    private static int[] centreSlots(int count) {
-        if (count == 1) return new int[]{22};
-        if (count == 2) return new int[]{21, 23};
-        if (count == 3) return new int[]{20, 22, 24};
-        if (count == 4) return new int[]{20, 21, 23, 24};
-        return new int[]{19, 20, 21, 22, 23, 24};
-    }
-
-    // ── Page 2: Currency Detail ───────────────────────────────────────
 
     public static void openDetail(Player player, Currency currency) {
 
+        List<Currency> usable = usableCurrencies();
+
+        if (usable.isEmpty()) {
+            Lang.send(player, "currency-disabled");
+            return;
+        }
+
+        Currency start = currency != null && isUsable(currency) ? currency : usable.get(0);
+
         BankMenuHolder holder = new BankMenuHolder();
-        holder.setCurrency(currency);
+        holder.setCurrency(start);
         holder.setOnCurrencySelectionPage(false);
 
-        Inventory inv = Bukkit.createInventory(holder, 54,
-                ChatColor.translateAlternateColorCodes('&',
-                        "&8&lSmartWithdraw &7» &6" + currency.name() + " &7Bank"));
-
+        Inventory inv = Bukkit.createInventory(holder, SIZE, title());
         holder.setInventory(inv);
 
-        fillBorder(inv);
-
-        BalanceProvider provider = BalanceProviderRegistry.get(currency.backend());
-        long balance = (provider != null && provider.isAvailable())
-                ? provider.getBalance(player) : 0;
-
-        // Slot 4 — balance display
-        inv.setItem(4, buildItem(
-                Material.GOLD_INGOT,
-                "§6§lYour Balance",
-                List.of(
-                        "§7Currency: §f" + currency.name(),
-                        "§7Balance: §a" + currency.format(balance)
-                ),
-                null
-        ));
-
-        // Denomination buttons
-        List<Integer> denominations = currency.denominations().stream().sorted().toList();
-
-        for (int i = 0; i < denominations.size() && i < DENOM_SLOTS.length; i++) {
-
-            int value = denominations.get(i);
-
-            inv.setItem(DENOM_SLOTS[i], buildSkullItem(
-                    currency.skullTexture(),
-                    "§a§l" + currency.format(value),
-                    List.of(
-                            "§7Click to withdraw",
-                            "§7a single §a" + currency.format(value) + " §7note."
-                    ),
-                    WITHDRAW_ACTION_PREFIX + value
-            ));
-        }
-
-        // Slot 38 — deposit all
-        inv.setItem(38, buildItem(
-                Material.EMERALD,
-                "§a§lDeposit All Notes",
-                List.of(
-                        "§7Deposits every valid note",
-                        "§7in your inventory at once."
-                ),
-                DEPOSIT_ALL_ACTION
-        ));
-
-        // Slot 42 — deposit held note
-        inv.setItem(42, buildItem(
-                Material.CHEST,
-                "§e§lDeposit Held Note",
-                List.of(
-                        "§7Deposits the note you are",
-                        "§7currently holding in your hand."
-                ),
-                DEPOSIT_HAND_ACTION
-        ));
-
-        // Slot 45 — back (only if more than one currency)
-        if (CurrencyManager.getAllEnabled().size() > 1) {
-            inv.setItem(45, buildItem(
-                    Material.ARROW,
-                    "§7§lBack",
-                    List.of("§7Return to currency selection."),
-                    BACK_ACTION
-            ));
-        }
-
-        // Slot 49 — close
-        inv.setItem(49, buildItem(
-                Material.RED_STAINED_GLASS_PANE,
-                "§c§lClose",
-                List.of("§7Click to close the menu."),
-                CLOSE_ACTION
-        ));
+        render(player, holder);
 
         player.openInventory(inv);
+    }
+
+    /** Switch tab without re-opening the menu. */
+    public static void switchCurrency(Player player, BankMenuHolder holder,
+                                      Currency currency) {
+        holder.setCurrency(currency);
+        render(player, holder);
+        Theme.click(player);
+    }
+
+    /** Re-draw (balances change after a withdraw/deposit). */
+    public static void refresh(Player player, BankMenuHolder holder) {
+        render(player, holder);
+    }
+
+    // ── Drawing ───────────────────────────────────────────────────────
+
+    private static Component title() {
+        return Theme.gradientDark(Theme.MAIN, Theme.smallCaps("smartwithdraw"), true)
+                .append(Theme.dark(" \u00B7 " + Theme.smallCaps("bank")));
+    }
+
+    private static void render(Player player, BankMenuHolder holder) {
+
+        Inventory inv = holder.getInventory();
+        List<Currency> tabs = usableCurrencies();
+
+        Currency current = holder.getCurrency();
+        if (current == null || !isUsable(current)) {
+            current = tabs.isEmpty() ? null : tabs.get(0);
+            holder.setCurrency(current);
+        }
+
+        inv.clear();
+        GuiItems.paintFrame(inv);
+
+        if (current == null) {
+            inv.setItem(22, GuiItems.item(Material.BARRIER,
+                    Theme.colored("No currency available", NamedTextColor.RED, true),
+                    List.of(Theme.gray("Every currency is disabled or"),
+                            Theme.gray("its backend is unavailable.")),
+                    null, false));
+            inv.setItem(CLOSE_SLOT, closeButton());
+            return;
+        }
+
+        long balance = balanceOf(player, current);
+
+        paintTabs(inv, player, tabs, current);
+        paintBalance(inv, player, current, balance);
+        paintAmounts(inv, current, balance);
+        paintActions(inv, current);
+    }
+
+    private static void paintTabs(Inventory inv, Player player,
+                                  List<Currency> tabs, Currency current) {
+
+        List<Currency> visible = new ArrayList<>();
+        for (Currency c : tabs) {
+            if (visible.size() < MAX_TABS) visible.add(c);
+        }
+
+        // Keep the selected currency visible even with more than 7 currencies.
+        boolean showing = false;
+        for (Currency c : visible) {
+            if (c.id().equals(current.id())) showing = true;
+        }
+        if (!showing && !visible.isEmpty()) {
+            visible.set(visible.size() - 1, current);
+        }
+
+        int[] slots = Layout.centred(visible.size(), TAB_CENTRE);
+
+        for (int i = 0; i < visible.size(); i++) {
+
+            Currency c = visible.get(i);
+            boolean active = c.id().equals(current.id());
+
+            List<Component> lore = new ArrayList<>();
+            lore.add(Theme.divider());
+            lore.add(Theme.kv("Balance", c.format(balanceOf(player, c)),
+                    Theme.textColor(Theme.SUCCESS)));
+            lore.add(Theme.divider());
+            lore.add(active
+                    ? Theme.colored(TICK + " Currently selected",
+                            Theme.textColor(Theme.SUCCESS), false)
+                    : Theme.colored(ARROW + " Click to switch",
+                            Theme.textColor(Theme.BUTTONS), false));
+
+            inv.setItem(slots[i], GuiItems.skull(
+                    c.skullTexture(),
+                    Theme.gradient(Theme.MAIN, c.name(), true),
+                    lore,
+                    active ? null : SWITCH_CURRENCY_ACTION_PREFIX + c.id(),
+                    active));
+
+            // Bright bar under the selected tab.
+            if (active) {
+                inv.setItem(slots[i] + 9,
+                        GuiItems.pane(Material.YELLOW_STAINED_GLASS_PANE));
+            }
+        }
+    }
+
+    private static void paintBalance(Inventory inv, Player player,
+                                     Currency c, long balance) {
+
+        List<Component> lore = new ArrayList<>();
+        lore.add(Theme.divider());
+        lore.add(Theme.kv("Currency", c.name(), NamedTextColor.WHITE));
+        lore.add(Theme.kv("Balance", c.format(balance), Theme.textColor(Theme.SUCCESS)));
+        lore.add(Theme.kv("In notes",
+                c.format(InventoryUtils.sumHeldNoteValue(player, c)),
+                NamedTextColor.WHITE));
+
+        if (c.hasDailyLimit()) {
+            long used = DailyLimitManager.getWithdrawn(player.getUniqueId(), c.id());
+            lore.add(Theme.kv("Daily limit",
+                    c.format(used) + " / " + c.format(c.dailyLimit()),
+                    Theme.textColor(Theme.WARNING)));
+            lore.add(Theme.kv("Resets in",
+                    DailyLimitManager.resetString(player.getUniqueId(), c.id()),
+                    NamedTextColor.WHITE));
+        }
+
+        lore.add(Theme.divider());
+
+        inv.setItem(BALANCE_SLOT, GuiItems.skull(
+                c.skullTexture(),
+                Theme.gradient(Theme.MAIN, Theme.smallCaps("your balance"), true),
+                lore, null, false));
+    }
+
+    private static void paintAmounts(Inventory inv, Currency c, long balance) {
+
+        List<Integer> denominations = c.denominations().stream().sorted().toList();
+        int total = Math.min(denominations.size(), MAX_AMOUNTS);
+
+        int[] slots = Layout.amountSlots(total, AMOUNT_ROW1_CENTRE, AMOUNT_ROW2_CENTRE);
+
+        TaxConfig tax = c.tax();
+
+        for (int i = 0; i < total; i++) {
+
+            int value = denominations.get(i);
+            long taxAmount = tax.applyOnWithdraw() ? tax.calculateTax(value) : 0;
+            long cost = value + taxAmount;
+            boolean affordable = balance >= cost;
+
+            List<Component> lore = new ArrayList<>();
+            lore.add(Theme.divider());
+            lore.add(Theme.gray("Withdraw a single note."));
+            if (taxAmount > 0) {
+                lore.add(Theme.kv("Tax", c.format(taxAmount),
+                        Theme.textColor(Theme.DANGER)));
+            }
+            lore.add(Theme.kv("You pay", c.format(cost), NamedTextColor.WHITE));
+            lore.add(Theme.divider());
+            lore.add(affordable
+                    ? Theme.colored(ARROW + " Click to withdraw",
+                            Theme.textColor(Theme.SUCCESS), false)
+                    : Theme.colored(CROSS + " Not enough balance",
+                            Theme.textColor(Theme.DANGER), false));
+
+            Component name = affordable
+                    ? Theme.gradient(Theme.BUTTONS, c.format(value), true)
+                    : Theme.colored(c.format(value), NamedTextColor.DARK_GRAY, true);
+
+            inv.setItem(slots[i], GuiItems.skull(
+                    c.skullTexture(), name, lore,
+                    WITHDRAW_ACTION_PREFIX + value, false));
+        }
+    }
+
+    private static void paintActions(Inventory inv, Currency c) {
+
+        TextColor ok   = Theme.textColor(Theme.SUCCESS);
+        TextColor info = Theme.textColor(Theme.BUTTONS);
+
+        List<Component> all = new ArrayList<>();
+        all.add(Theme.divider());
+        all.add(Theme.gray("Deposits every valid note"));
+        all.add(Theme.gray("in your inventory at once."));
+        all.add(Theme.divider());
+        all.add(Theme.colored(ARROW + " Click to deposit", ok, false));
+
+        inv.setItem(DEPOSIT_ALL_SLOT, GuiItems.item(Material.EMERALD,
+                Theme.gradient(Theme.SUCCESS, Theme.smallCaps("deposit all"), true),
+                all, DEPOSIT_ALL_ACTION, false));
+
+        List<Component> held = new ArrayList<>();
+        held.add(Theme.divider());
+        held.add(Theme.gray("Deposits the note you are"));
+        held.add(Theme.gray("holding in your main hand."));
+        held.add(Theme.divider());
+        held.add(Theme.colored(ARROW + " Click to deposit", info, false));
+
+        inv.setItem(DEPOSIT_HAND_SLOT, GuiItems.item(Material.CHEST,
+                Theme.gradient(Theme.BUTTONS, Theme.smallCaps("deposit held"), true),
+                held, DEPOSIT_HAND_ACTION, false));
+
+        inv.setItem(TIPS_SLOT, tipsButton());
+        inv.setItem(CLOSE_SLOT, closeButton());
+    }
+
+    private static ItemStack tipsButton() {
+
+        SmartWithdraw plugin = SmartWithdraw.getInstance();
+
+        List<Component> lore = new ArrayList<>();
+        lore.add(Theme.divider());
+        lore.add(Theme.gray("Use " ).append(Theme.colored("/deposit",
+                NamedTextColor.WHITE, false)).append(Theme.gray(" to cash in")));
+        lore.add(Theme.gray("every note you carry."));
+
+        if (plugin.getConfig().getBoolean("notes.right-click-deposit", true)) {
+            lore.add(Theme.gray("Right-click a note to deposit it."));
+        }
+        if (plugin.getConfig().getBoolean("notes.allow-splitting", true)) {
+            lore.add(Theme.gray("Sneak + left-click a note to split it."));
+        }
+
+        lore.add(Theme.divider());
+
+        return GuiItems.item(Material.BOOK,
+                Theme.gradient(Theme.MAIN, Theme.smallCaps("quick tips"), true),
+                lore, null, false);
+    }
+
+    private static ItemStack closeButton() {
+        return GuiItems.item(Material.BARRIER,
+                Theme.gradient(Theme.DANGER, Theme.smallCaps("close"), true),
+                List.of(Theme.gray("Click to close the menu.")),
+                CLOSE_ACTION, false);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────
 
-    private static void fillBorder(Inventory inv) {
-
-        ItemStack pane = buildItem(
-                Material.LIGHT_GRAY_STAINED_GLASS_PANE,
-                " ",
-                List.of(),
-                null
-        );
-
-        int size = inv.getSize();
-
-        for (int i = 0; i < 9; i++) inv.setItem(i, pane);
-        for (int i = size - 9; i < size; i++) inv.setItem(i, pane);
-
-        for (int row = 1; row < size / 9 - 1; row++) {
-            inv.setItem(row * 9, pane);
-            inv.setItem(row * 9 + 8, pane);
-        }
+    private static boolean isUsable(Currency c) {
+        BalanceProvider provider = BalanceProviderRegistry.get(c.backend());
+        return provider != null && provider.isAvailable();
     }
 
-    public static ItemStack buildItem(Material material, String name,
-                                       List<String> lore, String action) {
-
-        ItemStack item = new ItemStack(material);
-        ItemMeta  meta = item.getItemMeta();
-
-        if (meta == null) return item;
-
-        meta.setDisplayName(name);
-        meta.setLore(new ArrayList<>(lore));
-
-        if (action != null) {
-            meta.getPersistentDataContainer().set(
-                    new NamespacedKey(SmartWithdraw.getInstance(), ACTION_KEY),
-                    PersistentDataType.STRING,
-                    action
-            );
+    /** Enabled currencies whose backend works - broken ones are not shown. */
+    private static List<Currency> usableCurrencies() {
+        List<Currency> list = new ArrayList<>();
+        for (Currency c : CurrencyManager.getAllEnabled().values()) {
+            if (isUsable(c)) list.add(c);
         }
-
-        item.setItemMeta(meta);
-        return item;
+        return list;
     }
 
-    public static ItemStack buildSkullItem(String textureValue, String name,
-                                            List<String> lore, String action) {
-
-        ItemStack item = new ItemStack(Material.PLAYER_HEAD);
-        SkullMeta meta = (SkullMeta) item.getItemMeta();
-
-        if (meta == null) return item;
-
-        if (textureValue != null && !textureValue.isBlank()) {
-            try {
-                String decoded = new String(
-                        Base64.getDecoder().decode(textureValue),
-                        StandardCharsets.UTF_8);
-
-                int urlStart = decoded.indexOf("\"url\":\"") + 7;
-                int urlEnd   = decoded.indexOf("\"", urlStart);
-
-                if (urlStart >= 7 && urlEnd > urlStart) {
-                    String skinUrl = decoded.substring(urlStart, urlEnd);
-                    UUID uuid = UUID.nameUUIDFromBytes(
-                            textureValue.getBytes(StandardCharsets.UTF_8));
-                    PlayerProfile profile = SmartWithdraw.getInstance()
-                            .getServer().createPlayerProfile(uuid, "SmartWithdraw");
-                    PlayerTextures textures = profile.getTextures();
-                    textures.setSkin(new URL(skinUrl));
-                    profile.setTextures(textures);
-                    meta.setOwnerProfile(profile);
-                }
-            } catch (MalformedURLException | IllegalArgumentException ignored) {
-            }
-        }
-
-        meta.setDisplayName(name);
-        meta.setLore(new ArrayList<>(lore));
-
-        if (action != null) {
-            meta.getPersistentDataContainer().set(
-                    new NamespacedKey(SmartWithdraw.getInstance(), ACTION_KEY),
-                    PersistentDataType.STRING,
-                    action
-            );
-        }
-
-        item.setItemMeta(meta);
-        return item;
-    }
-
-    private static String translate(String s) {
-        return ChatColor.translateAlternateColorCodes('&', s);
+    private static long balanceOf(Player player, Currency c) {
+        BalanceProvider provider = BalanceProviderRegistry.get(c.backend());
+        return provider != null && provider.isAvailable()
+                ? provider.getBalance(player) : 0;
     }
 }
