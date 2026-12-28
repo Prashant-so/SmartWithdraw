@@ -160,8 +160,22 @@ sounds:
   deposit: "ENTITY_EXPERIENCE_ORB_PICKUP"
   split: "ENTITY_ITEM_PICKUP"
   expire: "ENTITY_ITEM_BREAK"
+  menu-click: "UI_BUTTON_CLICK"
   volume: 1.0
   pitch: 1.0
+
+# ── THEME ────────────────────────────────────────────────────────────
+# Gradient colours used by every menu. Each entry is a list of 2 or more
+# hex colours (#RRGGBB). Make your own at https://birdflop.com/resources/rgb/
+# Invalid values fall back to the built-in defaults.
+theme:
+  main-title:     ["#E8B225", "#ECD4A6"]   # menu titles, SmartWithdraw name
+  new-year-title: ["#6D28D4", "#EAB1E0"]   # events and announcements
+  treasury-bar:   ["#FFD4A8", "#C46B3B"]   # treasury and tax
+  success:        ["#C5E8A4", "#49893F"]   # valid notes, enough balance
+  danger:         ["#FFB199", "#D7261E"]   # invalid notes, errors
+  warning:        ["#FF1744", "#FF9518"]   # notes about to expire
+  button-names:   ["#DDD6FE", "#93C5FD"]   # amount and deposit buttons
 
 # ── LIMITS ───────────────────────────────────────────────────────────
 limits:
