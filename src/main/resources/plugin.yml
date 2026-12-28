@@ -35,6 +35,9 @@ permissions:
     default: true
   smartwithdraw.inspect:
     default: op
+  smartwithdraw.admin.inspect:
+    description: See extra technical details in the note inspector
+    default: op
   smartwithdraw.currency.coins:
     default: true
   smartwithdraw.currency.points:
