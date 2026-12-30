@@ -7,6 +7,7 @@ import com.smartwithdraw.config.ConfigMigrator;
 import com.smartwithdraw.currency.CurrencyManager;
 import com.smartwithdraw.currency.NoteFactory;
 import com.smartwithdraw.economy.EconomyManager;
+import com.smartwithdraw.event.EventManager;
 import com.smartwithdraw.health.HealthManager;
 import com.smartwithdraw.listener.BankMenuListener;
 import com.smartwithdraw.listener.NoteExpiryListener;
@@ -19,6 +20,7 @@ import com.smartwithdraw.placeholder.SmartWithdrawExpansion;
 import com.smartwithdraw.security.NoteValidator;
 import com.smartwithdraw.security.SecretKeyManager;
 import com.smartwithdraw.storage.PendingNoteStorage;
+import com.smartwithdraw.treasury.Treasury;
 import com.smartwithdraw.update.UpdateManager;
 import com.smartwithdraw.util.CooldownManager;
 import com.smartwithdraw.util.DailyLimitManager;
@@ -63,6 +65,7 @@ public final class SmartWithdraw extends JavaPlugin {
         CooldownManager.init();
         DailyLimitManager.init();
         TransactionLogger.init();
+        Treasury.init();
 
         if (getCommand("withdraw") != null) {
             WithdrawCommand wc = new WithdrawCommand();
@@ -136,6 +139,8 @@ public final class SmartWithdraw extends JavaPlugin {
         HealthManager.init();
         // Feature 1: update checker (first check ~5s after start, then every N hours)
         UpdateManager.init();
+        // Server events (Money Rain etc.) - remove this line to drop events
+        EventManager.init();
 
         // Anonymous usage stats (how many servers run SmartWithdraw).
         // Server owners can opt out in plugins/bStats/config.yml.
@@ -151,6 +156,8 @@ public final class SmartWithdraw extends JavaPlugin {
     @Override
     public void onDisable() {
         UpdateManager.shutdown();
+        EventManager.shutdown();
+        Treasury.shutdown();
         CooldownManager.save();
         DailyLimitManager.save();
         TransactionLogger.close();
