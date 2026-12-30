@@ -1,6 +1,7 @@
 package com.smartwithdraw.logging;
 
 import com.smartwithdraw.SmartWithdraw;
+import com.smartwithdraw.treasury.Treasury;
 import org.bukkit.entity.Player;
 
 import java.io.BufferedWriter;
@@ -56,6 +57,10 @@ public final class TransactionLogger {
 
     public static void log(String type, Player player,
                             String currencyId, long amount) {
+
+        // Tax goes into the Tax Treasury. This must run before the logging
+        // switch below, so it works even when transaction logging is off.
+        Treasury.collect(type, currencyId, amount);
 
         SmartWithdraw plugin = SmartWithdraw.getInstance();
 
