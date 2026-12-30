@@ -177,6 +177,92 @@ theme:
   warning:        ["#FF1744", "#FF9518"]   # notes about to expire
   button-names:   ["#DDD6FE", "#93C5FD"]   # amount and deposit buttons
 
+# ── TAX TREASURY ─────────────────────────────────────────────────────
+# Withdraw/deposit tax is saved into a treasury (see /sw treasury) instead
+# of disappearing. Events are paid from it.
+treasury:
+  share-percent: 100     # % of every tax that goes into the treasury
+  milestone: 100000      # target shown on the /sw treasury progress bar
+
+# ── EVENTS ───────────────────────────────────────────────────────────
+# Money Rain, Gift Drop, Jackpot and Tax-Free Hour. Everything that pays
+# notes is taken from the treasury, note by note.
+#
+# "enabled" only controls AUTOMATIC events. Admins can always start one
+# with /sw event start <money-rain|gift-drop|jackpot|tax-free> [amount] [here]
+event:
+  enabled: false
+  currency: "coins"          # currency events pay in
+  world: ""                  # world name, "" = the main world
+  radius: 25                 # Money Rain: blocks around spawn
+  min-players: 2             # automatic events need this many players in the world
+  interval-hours: 3          # automatic event every N hours (0 = off)
+  auto-types: ["money-rain", "gift-drop"]
+  auto-min-treasury: 10000   # automatic events need at least this much in the treasury
+  auto-percent: 25           # automatic prize = this % of the treasury ...
+  min-prize: 100             # ... but never less than this ...
+  max-prize: 1000000         # ... or more than this (0 = no cap)
+  allow-forced-overdraft: true   # admin-started events may push the treasury below zero
+  max-debt: 100000               # ... down to this limit; later taxes repay it
+  announce-scope: "all"      # "all" = everyone online, "world" = only the event world
+  bar-seconds: 12            # how long the top bar stays for Gift Drop / Jackpot
+  sound: "ENTITY_PLAYER_LEVELUP"
+  schedule:
+    # Fixed start times, "yyyy-MM-dd HH:mm" in the server's timezone.
+    # A time that was missed (server offline) by more than 10 min is skipped.
+    at: ["2027-01-01 00:00"]
+    type: "money-rain"
+    amount: 0                # 0 = use the automatic prize rules above
+    allow-overdraft: false   # true = may go below zero to guarantee the party
+  money-rain:
+    duration-seconds: 60
+    notes: 40
+    lifetime-seconds: 120    # unclaimed notes disappear this long after the rain
+  jackpot:
+    winner-percent: 60
+  tax-free:
+    duration-minutes: 60
+  titles:
+    money-rain: "New Year Money Rain"
+    gift-drop: "New Year Gift Drop"
+    jackpot: "Midnight Jackpot"
+    tax-free: "Tax-Free Hour"
+  # MiniMessage. <title> is the gradient event name.
+  messages:
+    prefix: '<dark_gray>»</dark_gray> '
+    rain-chat-1: '<title> <gray>Notes are falling over <white><where></white>!</gray>'
+    rain-chat-2: '<gray>Prize pool <green><amount></green> - lasts <white><seconds>s</white>. Grab as many as you can!</gray>'
+    rain-bar: '<title> <gray>- <white><seconds>s</white> left</gray>'
+    rain-end: '<title> <gray>has ended. Thanks for playing!</gray>'
+    gift-chat-1: '<title> <gray>Everyone in <white><world></white> received <green><each></green>!</gray>'
+    gift-chat-2: '<gray><players> players shared a prize of <green><amount></green>.</gray>'
+    gift-bar: '<title> <gray>- <green><each></green> each</gray>'
+    jackpot-chat-1: '<title> <gold><winner></gold> <gray>won <green><amount></green>!</gray>'
+    jackpot-chat-2: '<gray>Everyone else in <white><world></white> received <green><each></green>.</gray>'
+    jackpot-bar: '<title> <gray>- winner: <gold><winner></gold></gray>'
+    taxfree-chat-1: '<title> <gray>No withdraw or deposit tax for <white><minutes> minutes</white>!</gray>'
+    taxfree-bar: '<title> <gray>- <white><time></white> left</gray>'
+    taxfree-end: '<title> <gray>is over. Taxes are back to normal.</gray>'
+    you-received: '<gray>You received <green><amount></green> from</gray> <title><gray>.</gray>'
+    cmd-usage: '<gray>Usage: <white>/sw event start TYPE [amount] [here]</white>, <white>stop</white>, <white>status</white>, <white>next</white></gray>'
+    cmd-bad-type: '<red>Unknown event type.</red> <gray>Use money-rain, gift-drop, jackpot or tax-free.</gray>'
+    cmd-no-here: '<red>Only players can use "here".</red>'
+    cmd-started: '<green>Started</green> <title><gray>.</gray>'
+    cmd-stopped: '<green>The event was stopped.</green>'
+    cmd-none: '<gray>No event is running.</gray>'
+    cmd-idle: '<gray>No event is running right now.</gray>'
+    cmd-status: '<title> <gray>is running - <white><time></white> left.</gray>'
+    cmd-next: '<gray>Next automatic event in about <white><time></white>.</gray>'
+    cmd-next-off: '<gray>Automatic events are off (<white>event.enabled</white> in config.yml).</gray>'
+    err-active: '<red>An event is already running.</red> <gray>Use <white>/sw event stop</white> first.</gray>'
+    err-currency: '<red>The event currency is missing or disabled.</red> <gray>Check <white>event.currency</white>.</gray>'
+    err-world: '<red>The event world was not found.</red> <gray>Check <white>event.world</white>.</gray>'
+    err-world-currency: '<red>That currency cannot be used in the event world.</red>'
+    err-no-players: '<red>Not enough players in the event world.</red>'
+    err-treasury: '<red>The treasury cannot cover this prize.</red> <gray>Give a smaller amount, or allow overdraft.</gray>'
+    err-prize: '<red>The prize would be too small.</red> <gray>Give a bigger amount.</gray>'
+    err-internal: '<red>The event could not start.</red> <gray>See the console.</gray>'
+
 # ── LIMITS ───────────────────────────────────────────────────────────
 limits:
   withdraw-cooldown-seconds: 5
