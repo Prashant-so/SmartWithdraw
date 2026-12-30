@@ -8,12 +8,24 @@ public record TaxConfig(
 
     public static final TaxConfig NONE = new TaxConfig(0.0, false, false);
 
+    // Set by the Tax-Free Hour event: while true, no tax is charged anywhere.
+    private static volatile boolean globalTaxFree;
+
+    public static void setGlobalTaxFree(boolean value) {
+        globalTaxFree = value;
+    }
+
+    public static boolean isGlobalTaxFree() {
+        return globalTaxFree;
+    }
+
     public TaxConfig {
         if (percent < 0) percent = 0;
         if (percent > 100) percent = 100;
     }
 
     public long calculateTax(long value) {
+        if (globalTaxFree) return 0;
         if (percent <= 0) return 0;
         return (long) Math.floor(value * percent / 100.0);
     }
