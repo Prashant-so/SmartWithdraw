@@ -52,3 +52,9 @@ permissions:
     default: op
   smartwithdraw.admin.health:
     default: op
+  smartwithdraw.treasury:
+    description: View the tax treasury
+    default: true
+  smartwithdraw.admin.event:
+    description: Start and stop server events
+    default: op
