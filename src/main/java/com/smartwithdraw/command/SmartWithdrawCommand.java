@@ -5,11 +5,13 @@ import com.smartwithdraw.currency.Currency;
 import com.smartwithdraw.currency.CurrencyManager;
 import com.smartwithdraw.currency.DenominationCalculator;
 import com.smartwithdraw.currency.NoteFactory;
+import com.smartwithdraw.event.EventCommand;
 import com.smartwithdraw.gui.BankMenu;
 import com.smartwithdraw.gui.InspectMenu;
 import com.smartwithdraw.health.HealthManager;
 import com.smartwithdraw.logging.TransactionLogger;
 import com.smartwithdraw.storage.PendingNoteStorage;
+import com.smartwithdraw.treasury.TreasuryCommand;
 import com.smartwithdraw.update.UpdateManager;
 import com.smartwithdraw.util.AmountUtil;
 import com.smartwithdraw.util.DailyLimitManager;
@@ -47,6 +49,8 @@ public class SmartWithdrawCommand implements CommandExecutor, TabCompleter {
             case "limit"       -> handleLimit(sender, args);
             case "update", "updates" -> handleUpdate(sender, args);
             case "status", "health"  -> handleStatus(sender);
+            case "treasury"    -> TreasuryCommand.handle(sender);
+            case "event", "events" -> EventCommand.handle(sender, args);
             default            -> sendHelp(sender);
         }
 
@@ -234,6 +238,7 @@ public class SmartWithdrawCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage("§e/sw currencies                 §7➜ List currencies");
         sender.sendMessage("§e/sw inspect                    §7➜ Inspect held note");
         sender.sendMessage("§e/sw limit [currency]           §7➜ View daily limit");
+        sender.sendMessage("§e/sw treasury                   §7➜ Tax treasury & progress");
 
         if (sender.hasPermission("smartwithdraw.admin.give")) {
             sender.sendMessage("§c/sw give <player> <amount> [currency] §7➜ Give notes");
@@ -251,6 +256,10 @@ public class SmartWithdrawCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§c/sw status                  §7➜ Health & dependency report");
         }
 
+        if (sender.hasPermission("smartwithdraw.admin.event")) {
+            sender.sendMessage("§c/sw event <start|stop|status|next> §7➜ Server events");
+        }
+
         sender.sendMessage("§8§m━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
     }
 
@@ -262,12 +271,15 @@ public class SmartWithdrawCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             String partial = args[0].toLowerCase();
             Arrays.asList("gui", "bank", "give", "reload",
-                    "currencies", "inspect", "limit", "update", "status")
+                    "currencies", "inspect", "limit", "update", "status", "treasury", "event")
                     .stream().filter(s -> s.startsWith(partial))
                     .forEach(completions::add);
             return completions;
         }
         String sub = args[0].toLowerCase();
+        if (sub.equals("event") || sub.equals("events")) {
+            return EventCommand.tab(sender, args);
+        }
         if (sub.equals("give")) {
             if (args.length == 2) {
                 String partial = args[1].toLowerCase();
