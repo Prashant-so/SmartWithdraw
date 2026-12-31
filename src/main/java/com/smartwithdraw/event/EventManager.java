@@ -145,7 +145,7 @@ public final class EventManager {
         if (active != null) return;
 
         FileConfiguration cfg = SmartWithdraw.getInstance().getConfig();
-        if (!cfg.getBoolean("event.enabled", false)) return;
+        if (!cfg.getBoolean("event.enabled", true)) return;
 
         long now = System.currentTimeMillis();
 
@@ -225,7 +225,7 @@ public final class EventManager {
     public static long millisUntilNextAuto() {
 
         FileConfiguration cfg = SmartWithdraw.getInstance().getConfig();
-        if (!cfg.getBoolean("event.enabled", false)) return -1;
+        if (!cfg.getBoolean("event.enabled", true)) return -1;
 
         long now = System.currentTimeMillis();
         long best = Long.MAX_VALUE;
