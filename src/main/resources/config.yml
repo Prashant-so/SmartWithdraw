@@ -188,10 +188,12 @@ treasury:
 # Money Rain, Gift Drop, Jackpot and Tax-Free Hour. Everything that pays
 # notes is taken from the treasury, note by note.
 #
-# "enabled" only controls AUTOMATIC events. Admins can always start one
+# "enabled" only controls AUTOMATIC events (on by default; they only run when
+# the treasury has enough money and enough players are online). Admins can
+# always start one
 # with /sw event start <money-rain|gift-drop|jackpot|tax-free> [amount] [here]
 event:
-  enabled: false
+  enabled: true
   currency: "coins"          # currency events pay in
   world: ""                  # world name, "" = the main world
   radius: 25                 # Money Rain: blocks around spawn
