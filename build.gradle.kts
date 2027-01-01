@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.smartwithdraw"
-version = (findProperty("pluginVersion") as String?) ?: "4.0.1"
+version = (findProperty("pluginVersion") as String?) ?: "4.1.0"
 
 repositories {
     mavenCentral()
